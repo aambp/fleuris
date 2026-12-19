@@ -1,0 +1,7 @@
+name = "fleuris"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Secrets (à créer dans Cloudflare, jamais dans le dépôt) :
+#   PLANTNET_API_KEY  clé de l'API Pl@ntNet (my.plantnet.org)
+#   APP_TOKEN         optionnel : jeton partagé avec l'appli (en-tête x-fleuris-token)

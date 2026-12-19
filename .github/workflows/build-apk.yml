@@ -1,0 +1,56 @@
+name: Build APK Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['worker/**', '**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: 1
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
+      EXPO_PUBLIC_APP_TOKEN: ${{ secrets.APP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Dépendances
+        run: npm ci
+
+      - name: Vérification des types
+        run: npx tsc --noEmit
+
+      - name: Numéro de version
+        run: |
+          node -e "const f='app.json';const c=require('./'+f);c.expo.version='1.0.${{ github.run_number }}';c.expo.android.versionCode=${{ github.run_number }};require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+
+      - name: Génération du projet Android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilation
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Publication de la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk Fleuris.apk
+          gh release create "v1.0.${{ github.run_number }}" Fleuris.apk \
+            --title "Fleuris 1.0.${{ github.run_number }}" \
+            --notes "APK Android construit depuis ${{ github.sha }}."

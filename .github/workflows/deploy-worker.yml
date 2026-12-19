@@ -1,0 +1,54 @@
+name: Relais Cloudflare (Worker)
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/deploy-worker.yml']
+  pull_request:
+    paths: ['worker/**']
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PLANTNET_API_KEY: ${{ secrets.PLANTNET_API_KEY }}
+      APP_TOKEN: ${{ secrets.APP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Déploiement
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: npx wrangler deploy
+      - name: Secrets du Worker
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          if [ -n "$PLANTNET_API_KEY" ]; then echo "$PLANTNET_API_KEY" | npx wrangler secret put PLANTNET_API_KEY; fi
+          if [ -n "$APP_TOKEN" ]; then echo "$APP_TOKEN" | npx wrangler secret put APP_TOKEN; fi
+      - name: Pas de jeton Cloudflare
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: echo "::warning::Secret CLOUDFLARE_API_TOKEN absent, déploiement ignoré."
